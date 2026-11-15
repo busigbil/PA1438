@@ -155,7 +155,7 @@ Genom att uppdatera dessa parametrar kan systemet utvärderas utifrån de fyra b
 
 Uppdatera belastningsuppgifterna och kör Ansible playbook. Ange ett testid som används för att märka upp katalogen med testloggar för respektive körning:
 ```console
-ansible-playbook run-test.yml -e "run_id=test_001"
+ansible-playbook -i inventory.yml run-test.yml -e "run_id=test_001"
 ```
 
 ## Locust webbgränssnitt
@@ -208,7 +208,7 @@ Vid varje testkörning per belastningsnivå samlas data med loggade svarstider o
 
 Kör Ansible playbook för att samla in testdata och spara till en katalog med samma test id som testkörningen:
 ```console
-ansible-playbook fetch-logs.yml -e "run_id=test_001"
+ansible-playbook -i inventory.yml fetch-logs.yml -e "run_id=test_001"
 ```
 
 ## Loggning
