@@ -198,10 +198,10 @@ Beräkningen beskriver det förväntade antalet samtidiga anrop som systemet upp
 
 ### Val av belastningsnivåer
 Med utgångspunkten att 86 samtidiga användare är den teoretiskt optimala belastningen, definieras belastnings-nivåerna nedan:
-- Låg belastning: 6 användare
+- Låg belastning: 20 användare
 - Optimal belastning: 86 användare
-- Hög belastning: 100 användare
-- Överbelastning: 500 användare
+- Hög belastning: 130 användare
+- Överbelastning: 860 användare
 
 # Datainsamling
 Vid varje testkörning per belastningsnivå samlas data med loggade svarstider och resursanvändning in. Datan som samlas in beskrivs nedan.
