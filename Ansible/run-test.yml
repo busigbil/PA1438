@@ -1,33 +1,82 @@
+- name: Ensure database is running
+  hosts: database
+  become: true
+  tasks:
+    - name: Start database if needed
+      community.docker.docker_compose_v2:
+        project_src: /opt/db
+        state: present
+
+- name: Ensure app containers are running
+  hosts: app
+  become: true
+  tasks:
+    - name: Start Nginx and Gunicorn if needed
+      community.docker.docker_compose_v2:
+        project_src: /opt/app
+        state: present
+
+- name: Ensure Locust is running
+  hosts: locust
+  become: true
+  tasks:
+    - name: Start Locust if needed
+      community.docker.docker_compose_v2:
+        project_src: /opt/locust
+        state: present
+
 - name: Start load test
   hosts: locust
   tasks:
     - name: Start test run from Locust web UI
       ansible.builtin.uri:
-        url: "http://{{ hostvars['locust']['ansible_host'] }}:8089/swarm"
+        url: "http://localhost:8089/swarm"
         method: POST
         body:
-          user_count: 300
-          spawn_rate: 10
-          run_time: 10m30s
+          user_count: 26
+          spawn_rate: 2
+          run_time: 10m
         body_format: form-urlencoded
         status_code: 200
 
-- name: Check test has started
-  hosts: locust
+# - name: Check test has started
+#   hosts: locust
+#   tasks:
+#     - name: Check that Locust test has status running
+#       ansible.builtin.uri:
+#         url: "http://localhost:8089/ansible_status"
+#         method: GET
+#         return_content: yes
+#         timeout: 10
+#       register: data
+#       until: "data.json.status == 'starting'"
+#       retries: 60
+#       delay: 5
+
+- name: Pause at startup
+  hosts: localhost
   tasks:
-    - name: Check that Locust test has status running
-      ansible.builtin.uri:
-        url: "http://{{ hostvars['locust']['ansible_host'] }}:8089/stats/requests"
-        method: GET
-        return_content: yes
-        timeout: 10
-      register: data
-      until: "data.json.state == 'running'"
-      retries: 360
-      delay: 5
+    - name: Pause for 60 seconds
+      ansible.builtin.pause:
+        seconds: 60
+
+- name: Collect cgroup-stats at start (locust)
+  hosts: locust
+  become: true
+  tasks:
+    - name: Run cgroup script in container
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - locust
+          - bash
+          - /scripts/cgroup.bash
+          - "{{ run_id }}"
 
 - name: Collect cgroup-stats at start (nginx and gunicorn)
   hosts: app
+  become: true
   vars:
     containers:
       - nginx
@@ -46,6 +95,7 @@
 
 - name: Collect cgroup-stats at start (database)
   hosts: database
+  become: true
   tasks:
     - name: Run cgroup script in container
       ansible.builtin.command:
@@ -58,27 +108,40 @@
           - "{{ run_id }}"
 
 - name: Collect proc-stats at start
-  hosts: "locust,app,database"
+  hosts: "app,database,locust"
+  become: true
   tasks:
     - name: Run proc-script on all machines
-      ansible.builtin.script: /scripts/proc.bash
+      ansible.builtin.command: 
+        argv:
+          - bash
+          - /opt/scripts/proc.bash
+          - "{{ run_id }}"
 
-- name: Check test is stopping
-  hosts: locust
+- name: Pause during test run
+  hosts: localhost
   tasks:
-    - name: Check that Locust test has status stopping
-      ansible.builtin.uri:
-        url: "http://{{ hostvars['locust']['ansible_host'] }}:8089/stats/requests"
-        method: GET
-        return_content: yes
-        timeout: 10
-      register: data
-      until: data.json.state == 'stopping'
-      retries: 360
-      delay: 5
+    - name: Pause for 8 minutes
+      ansible.builtin.pause:
+        minutes: 8
+
+- name: Collect cgroup-stats at end (locust)
+  hosts: locust
+  become: true
+  tasks:
+    - name: Run cgroup script in container
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - locust
+          - bash
+          - /scripts/cgroup.bash
+          - "{{ run_id }}"
 
 - name: Collect cgroup-stats at end (nginx and gunicorn)
   hosts: app
+  become: true
   vars:
     containers:
       - nginx
@@ -97,6 +160,7 @@
 
 - name: Collect cgroup-stats at end (database)
   hosts: database
+  become: true
   tasks:
     - name: Run cgroup script in container
       ansible.builtin.command:
@@ -109,7 +173,255 @@
           - "{{ run_id }}"
 
 - name: Collect proc-stats at end
-  hosts: "locust,app,database"
+  hosts: "app,database,locust"
+  become: true
   tasks:
     - name: Run proc-script on all machines
-      ansible.builtin.script: /scripts/proc.bash
+      ansible.builtin.command: 
+        argv:
+          - bash
+          - /opt/scripts/proc.bash
+          - "{{ run_id }}"
+
+- name: Check test has stopped
+  hosts: locust
+  tasks:
+    - name: Wait till Locust test has status stopped
+      ansible.builtin.uri:
+        url: "http://localhost:8089/ansible_status"
+        method: GET
+        return_content: yes
+        timeout: 10
+      register: data
+      until: data.json.status == 'stopped'
+      retries: 60
+      delay: 5
+
+- name: Create local directory for results
+  hosts: localhost
+  connection: local
+  tasks:
+    - name: Create directories
+      ansible.builtin.file:
+        path: "{{ playbook_dir }}/results/{{ run_id }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - locust
+        - app
+        - nginx
+        - database
+
+- name: Fetch Locust logs
+  hosts: locust
+  tasks:
+    - name: Fetch locust timing data
+      ansible.builtin.fetch:
+        src: "/opt/locust/locust_log.jsonl"
+        dest: "{{ playbook_dir }}/results/{{ run_id }}/locust/"
+        flat: true
+
+    - name: Find locust cgroup files
+      ansible.builtin.find:
+        paths: "/opt/locust/cgroup/{{ run_id }}"
+        patterns: "*.json"
+        file_type: file
+      register: cgroup
+
+    - name: Fetch locust cgroup data
+      ansible.builtin.fetch:
+        src: "{{ item.path }}"
+        dest: "{{ playbook_dir }}/results/{{ run_id }}/locust/"
+        flat: true
+      loop: "{{ cgroup.files }}" 
+
+    - name: Find locust proc files
+      ansible.builtin.find:
+        paths: "/opt/proc/{{ run_id }}"
+        patterns: "*.json"
+        file_type: file
+      register: proc
+
+    - name: Fetch locust proc data
+      ansible.builtin.fetch:
+        src: "{{ item.path }}"
+        dest: "{{ playbook_dir }}/results/{{ run_id }}/locust/"
+        flat: true
+      loop: "{{ proc.files }}"
+
+- name: Fetch app logs
+  hosts: app
+  tasks:
+    - name: Find app timing data
+      ansible.builtin.find:
+        paths: "/opt/app"
+        patterns: 'app_log.jsonl*'
+        file_type: file
+      register: logs
+
+    - name: Fetch app timing data
+      ansible.builtin.fetch:
+        src: "{{ item.path }}"
+        dest: "{{ playbook_dir }}/results/{{ run_id }}/app/"
+        flat: true
+      loop: "{{ logs.files }}"
+
+    - name: Find app cgroup files
+      ansible.builtin.find:
+        paths: "/opt/app/cgroup/{{ run_id }}"
+        patterns: "*.json"
+        file_type: file
+      register: cgroup
+
+    - name: Fetch app cgroup data
+      ansible.builtin.fetch:
+        src: "{{ item.path }}"
+        dest: "{{ playbook_dir }}/results/{{ run_id }}/app/"
+        flat: true
+      loop: "{{ cgroup.files }}" 
+
+    - name: Find app proc files
+      ansible.builtin.find:
+        paths: "/opt/proc/{{ run_id }}"
+        patterns: "*.json"
+        file_type: file
+      register: proc
+
+    - name: Fetch app proc data
+      ansible.builtin.fetch:
+        src: "{{ item.path }}"
+        dest: "{{ playbook_dir }}/results/{{ run_id }}/app/"
+        flat: true
+      loop: "{{ proc.files }}"
+
+- name: Fetch nginx logs
+  hosts: app
+  tasks:  
+    - name: Fetch nginx timing data
+      ansible.builtin.fetch:
+        src: "/opt/nginx/nginx_log.jsonl"
+        dest: "{{ playbook_dir }}/results/{{ run_id }}/nginx/"
+        flat: true
+
+    - name: Find nginx cgroup files
+      ansible.builtin.find:
+        paths: "/opt/nginx/cgroup/{{ run_id }}"
+        patterns: "*.json"
+        file_type: file
+      register: cgroup
+
+    - name: Fetch nginx cgroup data
+      ansible.builtin.fetch:
+        src: "{{ item.path }}"
+        dest: "{{ playbook_dir }}/results/{{ run_id }}/nginx/"
+        flat: true
+      loop: "{{ cgroup.files }}" 
+    
+- name: Fetch database logs
+  hosts: database
+  tasks:
+    - name: Find database cgroup files
+      ansible.builtin.find:
+        paths: "/opt/db/cgroup/{{ run_id }}"
+        patterns: "*.json"
+        file_type: file
+      register: cgroup
+
+    - name: Fetch database cgroup data
+      ansible.builtin.fetch:
+        src: "{{ item.path }}"
+        dest: "{{ playbook_dir }}/results/{{ run_id }}/database/"
+        flat: true
+      loop: "{{ cgroup.files }}"
+
+    - name: Find database cgroup files
+      ansible.builtin.find:
+        paths: "/opt/proc/{{ run_id }}"
+        patterns: "*.json"
+        file_type: file
+      register: proc
+
+    - name: Fetch database proc data
+      ansible.builtin.fetch:
+        src: "{{ item.path }}"
+        dest: "{{ playbook_dir }}/results/{{ run_id }}/database/"
+        flat: true
+      loop: "{{ proc.files }}"
+
+- name: Remove Locust docs
+  hosts: locust
+  become: true
+  tasks:
+    - name: Remove Locust logs and metrics
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /opt/locust/locust_log.jsonl
+        - /opt/locust/cgroup
+        - /opt/proc
+
+- name: Remove application docs
+  hosts: app
+  become: true
+  tasks:
+    - name: Find app logs
+      ansible.builtin.find:
+        paths: "/opt/app"
+        patterns: 'app_log.jsonl*'
+        file_type: file
+      register: logs
+    - name: Remove app logs
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ logs.files }}"
+
+    - name: Remove application and Nginx logs
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /opt/app/cgroup
+        - /opt/nginx/nginx_log.jsonl
+        - /opt/nginx/cgroup
+        - /opt/proc
+
+- name: Remove database docs
+  hosts: database
+  become: true
+  tasks:
+    - name: Remove database logs and metrics
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /opt/db/cgroup
+        - /opt/proc
+
+- name: Stop Locust
+  hosts: locust
+  become: true
+  tasks:
+    - name: Stop Locust containers
+      community.docker.docker_compose_v2:
+        project_src: /opt/locust
+        state: absent
+
+- name: Stop app containers
+  hosts: app
+  become: true
+  tasks:
+    - name: Stop Nginx and Gunicorn
+      community.docker.docker_compose_v2:
+        project_src: /opt/app
+        state: absent
+
+- name: Stop database
+  hosts: database
+  become: true
+  tasks:
+    - name: Stop database container
+      community.docker.docker_compose_v2:
+        project_src: /opt/db
+        state: absent
