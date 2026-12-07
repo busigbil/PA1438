@@ -68,7 +68,6 @@ def update_timestamp_db(user_id):
     query_start = time.perf_counter()
     try:
         with conn.cursor() as cursor:
-            cursor = conn.cursor()
             cursor.execute(
                 "UPDATE users SET last_login = NOW() WHERE id = %s",
                 (user_id,)
