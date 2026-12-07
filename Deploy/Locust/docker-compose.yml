@@ -5,8 +5,8 @@
     ports:
       - "8089:8089"
     volumes:
-      - ./logs/locust:/data
+      - /opt/locust:/data
+      - /opt/scripts:/scripts
     environment:
-      HOST_URL: "http://nginx:80"
+      HOST_URL: <IP-adr>
       DATABASE_HOST: <databasvärdens IP>
-      LOCUST_HTML: "/data/locust_report.html"
