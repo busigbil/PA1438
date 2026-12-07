@@ -4,6 +4,9 @@ WORKDIR /locust
 
 RUN pip install --no-cache-dir psycopg2-binary locust
 
+RUN apt-get update && apt-get install -y --no-install-recommends jq \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY locustfile.py .
 
 EXPOSE 8089
