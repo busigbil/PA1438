@@ -28,14 +28,8 @@ Bcrypt är avsiktligt beräkningstungt för att försvåra lösenords-attacker. 
 ## Webbserver
 Projektet använder Gunicorn tillsammans med Nginx för att serva Flask-applikationen. Nginx är en webbserver som ligger framför Gunicorn och tar emot och vidarebefordrar alla HTTP-anrop som anländer från Locust. Gunicorn är en Python Web Server Gateway Interface (WSGI) server, vilket innebär att den tar emot HTTP-anrop från Nginx, och översätter dem till WSGI-formatet som Flask-applikationen kan hantera, så att applikationen kan köras och returnera ett svar. 
 
-Tanken med projektet är att vara produktionslikt, utan medvetet inbyggda felkällor som kan försämra prestandan vid högre belastningsnivåer. Därför används Gunicorn och Nginx istället för Pythons inbyggda utvecklingsserver, eftersom denna inte är utformad för att hantera högre belastning, eller flera samtidiga work-processer. I Gunicorn är det möjligt att styra hur många anrop som kan hanteras parallellt, exempelvis genom att konfigurera antal workers och trådar. 
-
-Eftersom verifieringen med bcrypt upptar CPU-kärnor vid hashning, anpassas antalet workers utifrån tillgängliga CPU-kärnor. Med den tillgängliga hårdvaran motsvarar detta fyra workers. Eftersom applikationen även utför flera I/O-operationer, som databasanrop, använder projektet Gunicorns worker-typ gthreads. Gthreads möjliggör för flera trådar per worker, där varje tråd kan hantera ett anrop. För att förhindra att inkommande anrop fastnar i Gunicorns backlog i ett tidigt skede, har antalet trådar per worker satts till sex stycken. 
-
-Projektets kombination av workers och trådar innebär att maximalt 4 workers * 6 trådar = 24 anrop kan hanteras samtidigt inuti applikationen. Om en ny anslutning görs när alla workers är upptagna, kommer den att hamna i Gunicorns backlog. Som storlek på Gunicorns backlog används standardvärdet på 2048. Om antalet anslutningar i backlog överstiger 2048, kommer nya klienter som försöker ansluta få ett felmeddelande. För att säkerställa att workers inte fastnar, använder Gunicorn timeout. I projektet används Gunicorns standard timeout om 30 sekunder. Det innebär att en worker som har varit stilla i 30 sekunder kommer att avbrytas och starta om. 
-
 ## Locust-skript
-För att belasta inloggningsapplikationen med samtidiga användare används Python-biblioteket Locust. Testskriptet är utformat för att simulera ett specificerat antal virtuella användare som skickar anrop till en given route. Inledningsvis hämtas samtliga användarnamn från databasen och lagras i en lista. Vid varje nytt inloggningsförsök väljs ett slumpmässigt användarnamn från listan. För enkelhets skull har alla användare samma lösenord.
+För att belasta inloggningsapplikationen med samtidiga användare används Python-biblioteket Locust. Testskriptet är utformat för att simulera ett specificerat antal virtuella användare som loggar in samtidigt. Inledningsvis hämtas samtliga användarnamn från databasen och lagras i en lista. Vid varje nytt inloggningsförsök väljs ett slumpmässigt användarnamn från listan. För enkelhets skull har alla användare samma lösenord.
 
 Varje användare som skapas i Locust fungerar som en egen isolerad webbläsare. De cookies som skapas under sessionen sparas till den specifika användaren. I slutet av varje inloggningflöde rensar skriptet cookies, så att dessa inte skickas automatiskt i nästkommande flöden. 
 
@@ -47,9 +41,6 @@ Som databashanterare används PostgreSQL, och databasen skapas i Docker-containe
 Databasen används i Locust-skriptet för att hämta användarnamn att logga in med. Databasen används också i applikationen för att hämta användarens uppgifter, och för att uppdatera tabellen med tidsstämpel för senaste inloggning.
 
 Databasanslutningarna hanteras med hjälp av psycopg2-anslutningspool. En anslutningspool är en samling återanvändbara databasanslutningar, där applikationen som ska utföra en databasoperation lånar en anslutning, utför databasoperationen och lämnar tillbaka anslutningen. Eftersom projektet använder en webbserver i flertrådat läge, används klassen ThreadedConnectionPool, där anslutningspoolen kan delas av flera trådar.
-
-Varje Gunicorn worker motsvarar en egen process, med en egen databaspool. Därför konfigureras databaspoolens storlek utifrån antalet trådar som varje worker har, det vill säga sex trådar. Med fyra workers innebär det att 4 * 6 = 24 anslutningar maximalt förväntas göras mot databasen samtidigt. 
-
 
 
 # Installation
@@ -128,8 +119,6 @@ För att genomföra belastningtesterna används en separat Ansible-playbook: run
 - user_count: totala antalet samtidiga virtuella användare
 - spawn_rate: accelerationstakt (antal användare som läggs till per sekund under uppvärmningsfasen).
 - run_time: testets totala körtid, inklusive tiden för upptrappning och nedtrappning.
-
-Genom att uppdatera dessa parametrar kan systemet utvärderas utifrån de fyra belastningsnivåer som beskrivs nedan. För att få minimera effekter av outlier-värden och få tillförlitliga genomsnittsvärden för genomströmning och svarstider, upprepas testkörningarna för varje belastningsnivå tre gånger. 
 
 Uppdatera belastningsuppgifterna och kör Ansible playbook. Ange ett testid som används för att märka upp katalogen med testloggar för respektive körning:
 ```console
@@ -216,18 +205,6 @@ För att mäta resursutnyttjande på de tre maskinerna används dedikerade Bash-
 Cgroups (Control Groups) är en funktion i Linux-kärnan som isolerar och övervakar resursutnyttjandet för specifika processgrupper, vilket i detta projekt används för att extrahera CPU- och minnesdata för varje enskild Docker-container. Det virtuella filsystemet /proc fungerar som ett gränssnitt direkt mot Linux-kärnan, och används här för att samla in prestandaräknare för värddatorns systemhälsa.
 
 Mätdata samlas in vid två tidpunkter, för att isolera testets stabila fas. Det första stickprovet tas direkt efter att uppvärmningsfasen är slutförd, och antalet samtidiga användare har uppnåtts. Det andra stickprovet tas precis innan nedtrappningen av användare påbörjas.
-
-Genom att beräkna skillnaden mellan det slutliga och det inledande stickprovet fås ett mått på resursförbrukningen under den stabila mätperioden. Utifrån detta mått beräknas systemets nyttjandegrad ($\rho$) enligt följande formel:
-
-$$\rho = \frac{\text{Uppmätt CPU-tid}}{\text{Mätperiodens längd x Antal CPU-kärnor}}$$
-
-Datainsamlingen för resursutnyttjande är automatiserad via den Ansible-playbook kör testerna, och triggar Bash-skripten vid uppvärmningens slut samt vid testets slut. Skripten skriver sedan resursdata direkt till json-filer med tillhörande tidsstämplar. 
-
-## Nätverksmätning
-...
-
-## Sekvensdiagram med mätpunkter
-![Sequence diagram with measurement points](imgs/measure_diagram.png)
 
 
 
