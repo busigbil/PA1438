@@ -154,3 +154,30 @@ def save_remaining(environment, **kwargs):
         for entry in results:
             f.write(json.dumps(entry) + "\n")
     results.clear()
+
+
+# Return state to custom endpoint
+test_status = {"status": "Stopped"}
+
+@events.init.add_listener
+def on_locust_init(environment, **kwargs):
+    """
+    Inititate custom route in web UI, 
+    to return when test is starting and stopping.
+    """
+    if environment.web_ui:
+        @environment.web_ui.app.route("/ansible_status")
+        def ansible_status():
+            return jsonify(test_status)
+
+@events.spawning_complete.add_listener
+def on_spawning_complete(user_count, **kwargs):
+    test_status["status"] = "starting"
+
+@events.test_stopping.add_listener
+def on_test_stopping(environment, **kwargs):
+    test_status["status"] = "stopping"
+
+@events.test_stop.add_listener
+def on_test_stop(environment, **kwargs):
+    test_status["status"] = "stopped"
