@@ -35,26 +35,10 @@ Som databashanterare används PostgreSQL, och databasen skapas i Docker-containe
 
 # Installation
 För att köra projektet behöver Docker och Chrony vara installerat på alla maskiner. 
+
 I katalogen för Deploy finns docker-compose-filer för att starta projektet på tre separata maskiner. Alla docker-compose-filer utgår från existerande publika Docker-images. Nya Docker-images kan byggas utifrån de Docker-filer som finns i respektive katalog för App, Database, Locust. I maskinen som kör applikationen ska separata Docker-containrar köras för Nginx och en för Gunicorn + Flask. För att kunna köra projektet behöver korrekta IP-adresser för varje host anges som environment-variablar i respektive fil.
 
 Docker-compose-filen för databasen kommer att skapa en databas-tabell utifrån det schema som finns i filen schema.sql, i katalogen Database. Tabellen kommer fyllas med användar-uppgifter utifrån seed-skriptet som finns i samma katalog. 
-
-## Chrony
-Chrony är ett protokoll som bygger på Network Time Protocol (NTP), och används för att synkronisera klockor över ett nätverk. Chrony installeras på alla maskiner, för att kunna få jämförbara mätvärden.
-
-Installera Chrony genom att köra Ansible-playbook:
-```console
-ansible-playbook -i inventory.yml install-chrony.yml
-```
-Kontrollera att tjänsten chrony är aktiv:
-```console
-systemctl status chrony
-```
-Verifiera tidssynkroniseringen:
-```console
-chronyc tracking
-chronyc sources -v
-```
 
 # Testkörning
 För att genomföra belastningtesterna används en separat Ansible-playbook: run-test.yml. Denna playbook interagerar med Locust API via dess webbgränssnitt. IP-adressen till maskinen som kör Locust ska anges i anropssträngen. Testets belastningsprofil konfigureras i anropets payload med följande parametrar:
