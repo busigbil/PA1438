@@ -47,8 +47,6 @@ Databasanslutningarna hanteras med hjälp av psycopg2-anslutningspool. En anslut
 För att köra projektet behöver Docker och Chrony vara installerat på alla maskiner. Nedan beskrivs hur Docker och Chrony kan installeras med hjälp av Ansible-playbooks, som finns tillgängliga i katalogen som heter Ansible.
 
 ## Ansible
-Ansible är en automations-plattform som används för konfigurationshantering, applikationsdistribution och orkestrering av IT-miljöer. Med hjälp av Ansible kan projektet styras från en separat dator, eftersom Ansible kommunicerar direkt med maskinerna genom SSH-protokoll. 
-
 Ansible behöver inte installeras på maskinerna som kör projektet, däremot behöver det vara installerat på maskinen som ska köra Ansible. 
 
 En utförlig beskrivning för att installera Ansible finns på: [Ansible docs](https://docs.ansible.com/projects/ansible/latest/installation_guide/intro_installation.html)
@@ -78,8 +76,6 @@ ansible all -i inventory.yml -m ping
 ```
 
 ## Docker 
-Docker Engine är en container-teknologi som möjliggör för att köra en applikation och alla dess beroenden inom en isolerad miljö (container). Projektet förutsätter att Docker Engine finns installerat på alla maskiner, eftersom alla delar körs i Docker-containrar. 
-
 En utförlig beskrivning om hur Docker installeras på Ubuntu finns på: [Docker docs](https://docs.docker.com/engine/install/ubuntu/#install-using-the-repository )
 
 Installera Docker genom att köra den Ansible-playbook som installerar Docker och Docker compose på alla maskiner:
