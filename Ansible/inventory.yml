@@ -1,13 +1,16 @@
 locust:
   hosts:
-    <IP-adress>:
+    <host-name>:
       chrony_role: master
+      chrony_server_ip: <IP-adr>
       chrony_allowed_network: <CIDR-block>
 app:
   hosts:
-    <IP-adress>:
+    <host-name>:
       chrony_role: client
+      chrony_server_ip: "10.33.5.112"
 database:
   hosts:
-    <IP-adress>:
+    <host-name>:
       chrony_role: client
+      chrony_server_ip: <IP-adr>
