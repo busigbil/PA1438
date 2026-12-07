@@ -32,7 +32,7 @@ Som databashanterare används PostgreSQL, och databasen skapas i Docker-containe
 
 
 # Installation
-För att köra projektet behöver Docker och Chrony vara installerat på alla maskiner. 
+För att köra projektet behöver Docker, Chrony och Jq vara installerat på alla maskiner. 
 
 I katalogen för Deploy finns docker-compose-filer för att starta projektet på tre separata maskiner. Alla docker-compose-filer utgår från existerande publika Docker-images. Nya Docker-images kan byggas utifrån de Docker-filer som finns i respektive katalog för App, Database, Locust. I maskinen som kör applikationen ska separata Docker-containrar köras för Nginx och en för Gunicorn + Flask. För att kunna köra projektet behöver korrekta IP-adresser för varje host anges som environment-variablar i respektive fil.
 
