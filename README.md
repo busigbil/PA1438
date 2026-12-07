@@ -22,7 +22,7 @@ Inloggningsapplikationen har byggts i Flask, och innehåller router för index, 
 
 
 ## Webbserver
-Projektet använder Gunicorn tillsammans med Nginx för att serva Flask-applikationen. Nginx är en webbserver som ligger framför Gunicorn och tar emot och vidarebefordrar alla HTTP-anrop som anländer från Locust. Gunicorn är en Python Web Server Gateway Interface (WSGI) server, vilket innebär att den tar emot HTTP-anrop från Nginx, och översätter dem till WSGI-formatet som Flask-applikationen kan hantera, så att applikationen kan köras och returnera ett svar. 
+Projektet använder Gunicorn tillsammans med Nginx för att serva Flask-applikationen. Nginx är en proxyserver som ligger framför Gunicorn och tar emot och vidarebefordrar alla HTTP-anrop som anländer från Locust. Gunicorn är en Python Web Server Gateway Interface (WSGI) server, vilket innebär att den tar emot HTTP-anrop från Nginx, och översätter dem till WSGI-formatet som Flask-applikationen kan hantera, så att applikationen kan köras och returnera ett svar. 
 
 ## Locust-skript
 För att belasta inloggningsapplikationen med samtidiga användare används Python-biblioteket Locust. Testskriptet är utformat för att simulera ett specificerat antal virtuella användare som loggar in samtidigt. Inledningsvis hämtas samtliga användarnamn från databasen och lagras i en lista. Vid varje nytt inloggningsförsök väljs ett slumpmässigt användarnamn från listan. För enkelhets skull har alla användare samma lösenord.
@@ -34,9 +34,8 @@ Som databashanterare används PostgreSQL, och databasen skapas i Docker-containe
 # Installation
 För att köra projektet behöver Docker, Chrony och Jq vara installerat på alla maskiner. 
 
-I katalogen för Deploy finns docker-compose-filer för att starta projektet på tre separata maskiner. Alla docker-compose-filer utgår från existerande publika Docker-images. Nya Docker-images kan byggas utifrån de Docker-filer som finns i respektive katalog för App, Database, Locust. I maskinen som kör applikationen ska separata Docker-containrar köras för Nginx och en för Gunicorn + Flask. För att kunna köra projektet behöver korrekta IP-adresser för varje host anges som environment-variablar i respektive fil.
+I katalogen för Deploy finns docker-compose-filer för att starta projektet på tre separata maskiner. Alla docker-compose-filer utgår från existerande publika Docker-images. Nya Docker-images kan byggas utifrån de Docker-filer som finns i respektive katalog för App, Database, Locust. 
 
-Docker-compose-filen för databasen kommer att skapa en databas-tabell utifrån det schema som finns i filen schema.sql, i katalogen Database. Tabellen kommer fyllas med användar-uppgifter utifrån seed-skriptet som finns i samma katalog. 
 
 # Testkörning
 För att genomföra belastningtesterna används en separat Ansible-playbook: run-test.yml. Denna playbook interagerar med Locust API via dess webbgränssnitt. IP-adressen till maskinen som kör Locust ska anges i anropssträngen. Testets belastningsprofil konfigureras i anropets payload med följande parametrar:
@@ -64,9 +63,5 @@ För login-applikationen loggas den totala tiden för att exekvera varje route m
 
 ## Resursmätning
 För att mäta resursutnyttjande på de tre maskinerna används dedikerade Bash-skript. Skripten extraherar prestandadata direkt från Linux kontrollgrupper (cgroups) för varje container, samt från världssystemets globala räknare i /proc. 
-
-Cgroups (Control Groups) är en funktion i Linux-kärnan som isolerar och övervakar resursutnyttjandet för specifika processgrupper, vilket i detta projekt används för att extrahera CPU- och minnesdata för varje enskild Docker-container. 
-
-Det virtuella filsystemet /proc fungerar som ett gränssnitt direkt mot Linux-kärnan, och används här för att samla in prestandaräknare för värddatorns systemhälsa.
 
 Mätdata samlas in vid två tidpunkter, för att isolera testets stabila fas. Det första urvalet tas efter en minut. Det andra urvalet tas efter åtta minuter, innan testet stoppas.
