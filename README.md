@@ -14,7 +14,7 @@ Projektet är uppdelat i:
 ## Sekvensdiagram för projektet
 ![sekvensdiagram](imgs/sekvensdiagramV2.png)
 
-## Inloggningsappliaktion
+## Inloggningsapplikation
 Inloggningsapplikationen har byggts i Flask, och innehåller router för index, login och home:
 - Index-routen: Renderar ett HTML-formulär där användaren anger användarnamn och lösenord. Uppgifterna skickas med HTTP POST-anrop till login-routen.
 - Login-routen: Tar emot användarens login-uppgifter och verifierar dem. Användarens uppgifter hämtas från databasen, och lösenordet autentiseras med hashing-algoritmen Bcrypt. När uppgifterna har autentiserats, uppdateras databasen med tidsstämpel för senaste inloggning. Användarens uppgifter skrivs till session, och användaren dirigeras sedan till home-routen.
