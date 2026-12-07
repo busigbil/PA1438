@@ -59,24 +59,10 @@ ansible-playbook -i inventory.yml run-test.yml -e "run_id=test_001"
 
 ## Loggning
 I Locust-skriptet loggas data för varje anrop som skickas, och sparas i en .jsonl fil. I Locust genereras ett anrops-id som följer med till loggningen i Login-applikationen, så att svarstiden i Locust kan jämföras med exekveringstiden för applikationen. 
-Datan som loggas i Locust är:
-- Anrops-id
-- Starttid för anrop
-- Namn på route som anrop skickas till
-- Svarstid, alltså tiden från att anropet skickats till att svar kommer tillbaka
-- Eventuella exceptions
 
-Nginx har konfigurerats för att logga webbserverns inbyggda tidsvariabler för varje route i JSON-format, tillsammans med tidsstämpel och anrops-id som följer med från Locust. Följande data loggas i Nginx: 
-- Upstream Connect ms: tiden i millisekunder för att upprätta en nätverksanslutning mellan Nginx och Gunicorn
-- Upstream Header ms: tiden i millisekunder för att ta emot den allra första byten av HTTP-headern med svaret från Gunicorn, inkluderat exekveringstiden för Flask
-- Upstream Response ms: tiden i millisekunder för att ta emot hela svaret från Gunicorn, inkluderat exekveringstiden för Flask, från första anslutnignen, till att hela svaret har mottagits
-- Request ms: den totala tiden i millisekunder för anropet att hanteras av Nginx, från att anropet ankommer till Nginx till att svaret skickas tillbaka.
+Nginx har konfigurerats för att logga webbserverns inbyggda tidsvariabler för varje route i JSON-format, tillsammans med tidsstämpel och anrops-id som följer med från Locust. 
   
-För login-applikationen loggas den totala tiden för att exekvera varje route med Python-biblioteket logger. Loggarna sparas till en jsonl-fil. För login-routen loggas utöver den totala tiden för att exekvera routen även följande data:
-- Tid för att göra SELECT-anrop till databasen
-- Tid för att göra UPDATE-anrop till databasen
-- Tider för att ansluta till databas-pool för SELECT och UPDATE-anrop
-- Tid för att verifiera hashat lösenord med Bcrypt.
+För login-applikationen loggas den totala tiden för att exekvera varje route med Python-biblioteket logger. Loggarna sparas till en jsonl-fil. 
 
 ## Resursmätning
 För att mäta resursutnyttjande på de tre maskinerna används dedikerade Bash-skript. Skripten extraherar prestandadata direkt från Linux kontrollgrupper (cgroups) för varje container, samt från världssystemets globala räknare i /proc. 
