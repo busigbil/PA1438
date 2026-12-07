@@ -3,9 +3,24 @@ services:
   app:
     container_name: gunicorn
     image: busigbil/app:latest
+    ports:
+     - "<IP-adr>:5000:5000"
     expose:
-      - 5000
+     - 5000
     volumes:
-      - ./logs/app:/data
+      - /opt/app:/data
+      - /opt/scripts:/scripts
     environment: 
       DATABASE_HOST: <databasvärdens IP>
+
+  nginx:
+    container_name: nginx
+    image: busigbil/nginx:latest
+    ports:
+      - "80:80"
+    volumes:
+      - /opt/nginx:/var/log/nginx
+      - /opt/nginx:/data
+      - /opt/scripts:/scripts
+    depends_on:
+      - app
