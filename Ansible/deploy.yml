@@ -6,16 +6,19 @@
         src: ../Deploy/Database/docker-compose.yml
         dest: /opt/db/
 
+    - name: Copy database schema
+      ansible.builtin.copy:
+        src: ../Deploy/Database/schema.sql
+        dest: /opt/db/
+
     - name: Start database container
       community.docker.docker_compose_v2:
         project_src: /opt/db
         state: present
 
-    - name: Wait for database to be ready
-      ansible.builtin.wait_for:
-        port: 5432
-        delay: 10
-        timeout: 600
+    - name: Seed database
+      ansible.builtin.command:
+        cmd: docker compose --profile seed -f /opt/db/docker-compose.yml run --rm seed
 
 - name: Deploy application
   hosts: app
@@ -30,19 +33,6 @@
         project_src: /opt/app
         state: present
 
-- name: Deploy nginx
-  hosts: app
-  tasks:
-    - name: Copy compose file
-      ansible.builtin.copy:
-        src: ../Deploy/Nginx/docker-compose.yml
-        dest: /opt/nginx/
-
-    - name: Start nginx container
-      community.docker.docker_compose_v2:
-        project_src: /opt/nginx
-        state: present
-
 - name: Deploy Locust
   hosts: locust
   tasks:
@@ -55,3 +45,17 @@
       community.docker.docker_compose_v2:
         project_src: /opt/locust
         state: present
+
+- name: Copy scripts to machines
+  hosts: "app,database,locust"
+  become: true
+  tasks:
+    - name: Copy cgroup script
+      ansible.builtin.copy:
+        src: scripts/cgroup.bash
+        dest: /opt/scripts/
+
+    - name: Copy proc script
+      ansible.builtin.copy:
+        src: scripts/proc.bash
+        dest: /opt/scripts/
