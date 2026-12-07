@@ -1,5 +1,5 @@
 # Beskrivning
-Detta projekt har skapats för kursen PA1438 på BTH. Syftet är att kunna undersöka vad som händer med prestandan i ett inloggningssystem vid ökande belastning.
+Detta projekt har skapats för kursen PA1438 vid Blekinge tekniska högskola. Syftet är att kunna undersöka vad som händer med prestandan i ett inloggningssystem vid ökande belastning.
 
 ## Visualisering av inloggning
 ![Login app](imgs/login_formv2.gif)
