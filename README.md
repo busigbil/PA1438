@@ -31,14 +31,8 @@ Projektet använder Gunicorn tillsammans med Nginx för att serva Flask-applikat
 ## Locust-skript
 För att belasta inloggningsapplikationen med samtidiga användare används Python-biblioteket Locust. Testskriptet är utformat för att simulera ett specificerat antal virtuella användare som loggar in samtidigt. Inledningsvis hämtas samtliga användarnamn från databasen och lagras i en lista. Vid varje nytt inloggningsförsök väljs ett slumpmässigt användarnamn från listan. För enkelhets skull har alla användare samma lösenord.
 
-Varje användare som skapas i Locust fungerar som en egen isolerad webbläsare. De cookies som skapas under sessionen sparas till den specifika användaren. I slutet av varje inloggningflöde rensar skriptet cookies, så att dessa inte skickas automatiskt i nästkommande flöden. 
-
-För att minska risken för att Locust utgör en flaskhals körs belastningstesterna i distribuerat läge med en master-process och flera worker-processer. Applikationen förväntas bli mättat vid en relativt låg nivå av samtidiga användare, därför bedöms den valda konfigurationen vara tillräcklig för testernas syfte. 
-
 ## Databas
 Som databashanterare används PostgreSQL, och databasen skapas i Docker-containern utifrån Postgres officiella Docker-image. Den innehåller en tabell med användarens uppgifter, såsom namn, användarnamn, hashat-lösenord, och tidsstämpel för senaste inloggning. Databas-tabellen seedas med användaruppgifter som genereras med Pythons Faker-bibliotek, samt hashade-lösenord. 
-
-Databasen används i Locust-skriptet för att hämta användarnamn att logga in med. Databasen används också i applikationen för att hämta användarens uppgifter, och för att uppdatera tabellen med tidsstämpel för senaste inloggning.
 
 Databasanslutningarna hanteras med hjälp av psycopg2-anslutningspool. En anslutningspool är en samling återanvändbara databasanslutningar, där applikationen som ska utföra en databasoperation lånar en anslutning, utför databasoperationen och lämnar tillbaka anslutningen. Eftersom projektet använder en webbserver i flertrådat läge, används klassen ThreadedConnectionPool, där anslutningspoolen kan delas av flera trådar.
 
@@ -92,7 +86,7 @@ I katalogen för Deploy finns docker-compose-filer för att starta projektet på
 Docker-compose-filen för databasen kommer att skapa en databas-tabell utifrån det schema som finns i filen schema.sql, i katalogen Database. Tabellen kommer fyllas med användar-uppgifter utifrån seed-skriptet som finns i samma katalog. 
 
 ## Chrony
-Chrony är ett protokoll som bygger på Network Time Protocol (NTP), och används för att synkronisera klockor över ett nätverk. Chrony installeras på alla maskiner, eftersom klockorna på de olika maskinerna behöver vara synkroniserade, så att maskinenrnas resursutnyttjande kan jämföras. För att synkronisera klockorna mellan maskinerna, ska en maskin sättas upp som en NTP-server, medan de andra är NTP-klienter. För projektet används maskinen som kör Locust som NTP-server, medans maskinerna som kör applikationen och databasen är klienter.
+Chrony är ett protokoll som bygger på Network Time Protocol (NTP), och används för att synkronisera klockor över ett nätverk. Chrony installeras på alla maskiner, för att kunna få jämförbara mätvärden.
 
 Installera Chrony genom att köra Ansible-playbook:
 ```console
