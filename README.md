@@ -34,49 +34,7 @@ Som databashanterare används PostgreSQL, och databasen skapas i Docker-containe
 
 
 # Installation
-För att köra projektet behöver Docker och Chrony vara installerat på alla maskiner. Nedan beskrivs hur Docker och Chrony kan installeras med hjälp av Ansible-playbooks, som finns tillgängliga i katalogen som heter Ansible.
-
-## Ansible
-Ansible behöver inte installeras på maskinerna som kör projektet, däremot behöver det vara installerat på maskinen som ska köra Ansible. 
-
-En utförlig beskrivning för att installera Ansible finns på: [Ansible docs](https://docs.ansible.com/projects/ansible/latest/installation_guide/intro_installation.html)
-
-För att installera Ansible på Ubuntu körs följande kommandon:
-```console
-sudo apt update
-sudo apt install software-properties-common
-sudo add-apt-repository --yes --update ppa:ansible/ansible
-sudo apt install ansible
-```
-
-Installera de samlingar som playbooks behöver:
-```console
-ansible-galaxy collection install community.general community.docker
-```
-Verifiera att allt har installerats korrekt:
-```console
-ansible --version
-ansible-galaxy collection list
-```
-För att kunna köra Ansible-playbooks behöver SSH och autentisering vara konfigurerade för fjärrmaskinerna, samt ska korrekta IP-adresser till maskinerna anges i filen inventory.yml  
-
-Testa att Ansible når maskinerna genom att köra: 
-```console
-ansible all -i inventory.yml -m ping
-```
-
-## Docker 
-En utförlig beskrivning om hur Docker installeras på Ubuntu finns på: [Docker docs](https://docs.docker.com/engine/install/ubuntu/#install-using-the-repository )
-
-Installera Docker genom att köra den Ansible-playbook som installerar Docker och Docker compose på alla maskiner:
-```console
-ansible-playbook -i inventory.yml install-docker.yml
-```
-Verifiera att Docker har installerats korrekt:
-```console
-ansible all -i inventory.yml -m command -a "docker compose version"
-```
-
+För att köra projektet behöver Docker och Chrony vara installerat på alla maskiner. 
 I katalogen för Deploy finns docker-compose-filer för att starta projektet på tre separata maskiner. Alla docker-compose-filer utgår från existerande publika Docker-images. Nya Docker-images kan byggas utifrån de Docker-filer som finns i respektive katalog för App, Database, Locust. I maskinen som kör applikationen ska separata Docker-containrar köras för Nginx och en för Gunicorn + Flask. För att kunna köra projektet behöver korrekta IP-adresser för varje host anges som environment-variablar i respektive fil.
 
 Docker-compose-filen för databasen kommer att skapa en databas-tabell utifrån det schema som finns i filen schema.sql, i katalogen Database. Tabellen kommer fyllas med användar-uppgifter utifrån seed-skriptet som finns i samma katalog. 
