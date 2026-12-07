@@ -98,7 +98,7 @@ chronyc tracking
 chronyc sources -v
 ```
 
-## Testkörning
+# Testkörning
 För att genomföra belastningtesterna används en separat Ansible-playbook: run-test.yml. Denna playbook interagerar med Locust API via dess webbgränssnitt. IP-adressen till maskinen som kör Locust ska anges i anropssträngen. Testets belastningsprofil konfigureras i anropets payload med följande parametrar:
 
 - user_count: totala antalet samtidiga virtuella användare
