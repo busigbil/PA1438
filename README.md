@@ -113,7 +113,6 @@ chronyc sources -v
 ```
 
 ## Testkörning
-
 För att genomföra belastningtesterna används en separat Ansible-playbook: run-test.yml. Denna playbook interagerar med Locust API via dess webbgränssnitt. IP-adressen till maskinen som kör Locust ska anges i anropssträngen. Testets belastningsprofil konfigureras i anropets payload med följande parametrar:
 
 - user_count: totala antalet samtidiga virtuella användare
@@ -129,54 +128,6 @@ ansible-playbook -i inventory.yml run-test.yml -e "run_id=test_001"
 ![Locust UI](imgs/locust_ui.png)
 
 
-## Belastningsnivåer
-För att se hur systemet påverkas av belastning, utförs testerna under fyra belastningsnivåer:
-- Låg belastning: En nivå som används för att fastställa en baslinje för svarstider och genomströmning.
-- Optimal belastning: En nivå där systemet uppnår hög genomströmning utan att svarstiderna ökar markant. 
-- Hög belastning: En nivå där systemet närmar sig sin kapacitetsgräns, vilket kan medföra ökande svarstider trots att genomströmningen fortfarande ökar eller ligger kvar nära sin maximala nivå.
-- Överbelastning: En nivå där systemet inte längre kan hantera den inkommande belastningen med acceptabel prestanda. Detta kan medföra kraftigt ökade svarstider, fler felaktiga anrop eller minskad genomströmning.
-
-Inför mätningarna görs en teoretisk överslagsberäkning för att uppskatta vid vilken belastning systemet kan förväntas nå sin kapacitetsgräns. Beräkningen baseras på den uppskattade CPU-tiden för bcrypt-hashning, antalet tillgängliga CPU-kärnor och Littles sats. Syftet är att få en teoretisk referens för val av belastningsnivåer och förväntad systemkapacitet. Efter mätningarna jämförs uppskattningen med de uppmätta svarstiderna och genomströmningen, för att undersöka hur väl beräkningen överensstämmer med systemets faktiska beteende.
-
-### Littles sats
-För att uppskatta antalet samtidiga användare som skickar anrop används Littles sats, som beskriver sambandet mellan genomströmning, svarstid och det genomsnittliga antalet anrop:
-
-$$N= \lambda \times W $$
-
-Där ($N$) är det genomsnittliga antalet användare i systemet, ($\lambda$) är genomströmningen i anrop per sekund och ($W$) är den genomsnittliga tiden ett anrop tillbringar i systemet. Resultatet beskriver alltså det genomsnittliga antalet samtidiga anrop som systemet hanterar.
-
-### Teoretisk kapacitet
-Eftersom bcrypt-hashningen är CPU-bunden förväntas den begränsa systemets maximala genomströmning. Med en uppskattad CPU-tid på 0,1 sekunder per hashning kan en CPU-kärna hantera maximalt 10 hashningar per sekund. Med fyra CPU-kärnor blir den teoretiska maximala genomströmningen därmed 40 anrop per sekund:
-
-$$\lambda_{max} = \frac{4}{0,1} = 40\ \text{anrop/s}$$
-
-För att uppskatta svarstiden används antaganden om både CPU-bunden bearbetning och I/O-väntan. I projektet förväntas bcrypt-hashning utgöra en betydande del av den CPU-bundna bearbetningen. Med den valda kostnadsfaktorn uppskattas hashningstiden till cirka 0,1 sekunder per anrop. Därutöver uppskattas den sammanlagda I/O-väntan, exempelvis för nätverkskommunikation och databasanrop, till cirka 0,05 sekunder Den uppskattade totala svarstiden blir därmed 0,15 sekunder per anrop.
-
-Locus-testet utgör ett slutet system där varje användare antas skicka ett anrop, invänta svaret och därefter vänta mellan 1 och 3 sekunder innan nästa anrop skickas. I ett slutet system ska även väntetiden mellan anropen tas med i beräkningen, för att få en uppskattning om den genomsnittliga tiden för hela anropscykeln. Med en genomsnittlig väntetid på 2 sekunder beräknas den genomsnittliga tiden som ett anrop tillbringar i systemet till 2,15 sekunder:
-
-$$W = 0,15 + 2 = 2,15s$$
-
-Utifrån en genomsnittlig total svarstid på 2,15 sekunder och genomströmningen om 40 anrop per sekund, kan den uppskattade belastningen beräknas med Littles sats:
-
-$$N = 40 \times 2,15 = 86\ \text{användare}$$
-
-Beräkningen beskriver det förväntade antalet samtidiga anrop som systemet uppskattas kunna hantera.
-
-
-### Val av belastningsnivåer
-Med utgångspunkten att 86 samtidiga användare är den teoretiskt optimala belastningen, definieras belastnings-nivåerna nedan:
-- Låg belastning: 20 användare
-- Optimal belastning: 86 användare
-- Hög belastning: 130 användare
-- Överbelastning: 860 användare
-
-# Datainsamling
-Vid varje testkörning per belastningsnivå samlas data med loggade svarstider och resursanvändning in. Datan som samlas in beskrivs nedan.
-
-Kör Ansible playbook för att samla in testdata och spara till en katalog med samma test id som testkörningen:
-```console
-ansible-playbook -i inventory.yml fetch-logs.yml -e "run_id=test_001"
-```
 
 ## Loggning
 I Locust-skriptet loggas data för varje anrop som skickas, och sparas i en .jsonl fil. I Locust genereras ett anrops-id som följer med till loggningen i Login-applikationen, så att svarstiden i Locust kan jämföras med exekveringstiden för applikationen. 
@@ -204,8 +155,4 @@ För att mäta resursutnyttjande på de tre maskinerna används dedikerade Bash-
 
 Cgroups (Control Groups) är en funktion i Linux-kärnan som isolerar och övervakar resursutnyttjandet för specifika processgrupper, vilket i detta projekt används för att extrahera CPU- och minnesdata för varje enskild Docker-container. Det virtuella filsystemet /proc fungerar som ett gränssnitt direkt mot Linux-kärnan, och används här för att samla in prestandaräknare för värddatorns systemhälsa.
 
-Mätdata samlas in vid två tidpunkter, för att isolera testets stabila fas. Det första stickprovet tas direkt efter att uppvärmningsfasen är slutförd, och antalet samtidiga användare har uppnåtts. Det andra stickprovet tas precis innan nedtrappningen av användare påbörjas.
-
-
-
-
+Mätdata samlas in vid två tidpunkter, för att isolera testets stabila fas. Det första urvalet tas efter en minut. Det andra urvalet tas efter åtta minuter, innan testet stoppas.
